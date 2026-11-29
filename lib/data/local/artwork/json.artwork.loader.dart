@@ -47,14 +47,10 @@ class JsonArtworkLoader {
       rawPaths.add(path);
     }
 
-    // JSON order is back → front. Each region excludes every region in front.
+    // JSON order is back → front. Clip paths are computed lazily by RegionEngine.
     final regions = <DrawingRegion>[];
     for (var i = 0; i < rawPaths.length; i++) {
-      var path = rawPaths[i];
-      for (var j = i + 1; j < rawPaths.length; j++) {
-        path = Path.combine(PathOperation.difference, path, rawPaths[j]);
-      }
-      regions.add(DrawingRegion(id: rawIds[i], name: rawIds[i], path: path));
+      regions.add(DrawingRegion(id: rawIds[i], name: rawIds[i], path: rawPaths[i]));
     }
 
     final lineMaps = map['lines'] as List<dynamic>? ?? const [];

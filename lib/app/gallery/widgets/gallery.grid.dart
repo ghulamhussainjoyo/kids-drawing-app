@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:kids_drawing_flutter/app/gallery/metrics/gallery.scroller.metrics.dart';
 import 'package:kids_drawing_flutter/data/local/floor/artwork.entity.dart';
 import 'package:kids_drawing_flutter/state/gallery/gallery.view-model.dart';
 import 'package:provider/provider.dart';
@@ -19,7 +20,9 @@ class GalleryGrid extends StatelessWidget {
     return GridView.count(
       scrollDirection: Axis.horizontal,
       crossAxisCount: 2,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GalleryScrollerMetrics.gridPadding,
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       children: [

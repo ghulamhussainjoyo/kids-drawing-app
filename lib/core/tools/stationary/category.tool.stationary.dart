@@ -4,6 +4,8 @@ import 'package:kids_drawing_flutter/types/brush.type.dart';
 import 'package:kids_drawing_flutter/types/category.model.dart';
 
 class CategoryTools {
+  static const String eraserName = 'eraser';
+
   CategoryModel getCategory(String name) {
     final categories = getCategoryList();
     for (final category in categories) {
@@ -184,6 +186,20 @@ class CategoryTools {
         ],
         drawSound: 'stamp',
         loopSound: false,
+      ),
+      // Pinned below the rail's scroll list; has no tool list of its own.
+      CategoryModel(
+        name: eraserName,
+        image: 'assets/brushes/eraser.png',
+        size: 48,
+        imageSize: 56,
+        brushType: BrushType.eraser,
+        // light blue
+        mutedColor: Color(0xFFBDE3F7),
+        activeColor: Color(0xFF5BB8E8),
+        voice: ['Eraser! Rub it away!', 'Oops? No problem!', 'Wipe wipe wipe!'],
+        // shortcut: reuses the pencil scratch sound, swap when an eraser clip is uploaded.
+        drawSound: 'pencil',
       ),
     ];
     return stationaryCategory;

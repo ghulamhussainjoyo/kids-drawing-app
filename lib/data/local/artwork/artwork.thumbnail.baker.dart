@@ -60,4 +60,14 @@ class ArtworkThumbnailBaker {
     await file.writeAsBytes(png, flush: true);
     return file.path;
   }
+
+  /// iOS changes the app container UUID on reinstall/update, so a stored
+  /// absolute path goes stale. Re-root it under the current Documents dir.
+  Future<String?> resolve(String? storedPath) async {
+    if (storedPath == null || storedPath.isEmpty) return storedPath;
+    final index = storedPath.indexOf('thumbnails/');
+    if (index < 0) return storedPath;
+    final docs = await getApplicationDocumentsDirectory();
+    return p.join(docs.path, storedPath.substring(index));
+  }
 }

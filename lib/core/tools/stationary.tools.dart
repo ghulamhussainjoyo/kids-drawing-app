@@ -2,6 +2,7 @@ import 'package:kids_drawing_flutter/core/tools/brush.drawing.tool.dart';
 import 'package:kids_drawing_flutter/core/tools/bucket.drawing.tool.dart';
 import 'package:kids_drawing_flutter/core/tools/crayon.drawing.tool.dart';
 import 'package:kids_drawing_flutter/core/tools/drawing.tool.dart';
+import 'package:kids_drawing_flutter/core/tools/eraser.drawing.tool.dart';
 import 'package:kids_drawing_flutter/core/tools/glitter.drawing.tool.dart';
 import 'package:kids_drawing_flutter/core/tools/marker.drawing.tool.dart';
 import 'package:kids_drawing_flutter/core/tools/pattern.drawing.tool.dart';
@@ -46,6 +47,7 @@ class StationaryTools {
     BrushType.watercolor: WatercolorTool.new,
     BrushType.spray: SprayTool.new,
     BrushType.bucket: BucketTool.new,
+    BrushType.eraser: EraserTool.new,
     BrushType.pattern: () => PatternTool(textures),
     BrushType.sticker: () => StickerTool(textures),
   };

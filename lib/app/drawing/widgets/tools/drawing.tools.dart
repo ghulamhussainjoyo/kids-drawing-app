@@ -40,9 +40,11 @@ class _DrawingToolsState extends State<DrawingTools> {
     final metrics = widget.metrics;
     final viewModel = Provider.of<DrawingViewModel>(context);
     final pencils = viewModel.stationaryTools.getToolsByCategory(
-      viewModel.selectedCategory,
+      viewModel.toolsCategory,
     );
-    final category = viewModel.category;
+    final category = viewModel.toolsCategoryModel;
+    // While erasing, the previous tools stay listed but none is picked.
+    final selectedId = viewModel.isErasing ? null : viewModel.selectedTool?.id;
 
     return SizedBox(
       width: metrics.totalWidth,
@@ -66,7 +68,7 @@ class _DrawingToolsState extends State<DrawingTools> {
                 category: category,
                 tools: pencils,
                 metrics: metrics,
-                selectedId: viewModel.selectedTool?.id,
+                selectedId: selectedId,
                 onSelect: viewModel.selectTool,
               ),
             ),
@@ -79,7 +81,7 @@ class _DrawingToolsState extends State<DrawingTools> {
                 separatorBuilder: (_, __) => SizedBox(height: metrics.stickGap),
                 itemBuilder: (context, index) {
                   final pencil = pencils[index];
-                  final selected = pencil.id == viewModel.selectedTool?.id;
+                  final selected = pencil.id == selectedId;
                   final offsetX = selected
                       ? metrics.inset - metrics.slide
                       : metrics.inset;

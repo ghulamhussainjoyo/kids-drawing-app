@@ -9,7 +9,9 @@ import '../../core/engine/layer.manager.dart';
 import '../../core/engine/region.engine.dart';
 import '../../core/engine/stroke.dabber.dart';
 import '../../core/tools/drawing.tool.dart';
+import '../../core/tools/eraser.drawing.tool.dart';
 import '../../core/tools/stationary.tools.dart';
+import '../../core/tools/stationary/category.tool.stationary.dart';
 import '../../data/local/artwork/artwork.thumbnail.baker.dart';
 import '../../data/local/floor/artwork.entity.dart';
 import '../../data/repositories/artwork/catalog.repository.dart';
@@ -32,7 +34,6 @@ class DrawingViewModel extends ChangeNotifier {
     thumbnailBaker = ArtworkThumbnailBaker();
   }
 
-  double density = 0.45;
   String? selectedArtworkId;
   ArtworkEntity? openRow;
   StationaryModel? selectedTool;
@@ -40,18 +41,28 @@ class DrawingViewModel extends ChangeNotifier {
   RegionEngine? regionEngine;
   String selectedCategory = 'pencil';
 
-  static const double minBrushSize = 12;
-  static const double maxBrushSize = 56;
+  /// Category whose tools the panel lists. Stays put while erasing, so the
+  /// eraser keeps the previous tools on screen.
+  String toolsCategory = 'pencil';
+
+  /// Slider position (0–1) remembered per category, so every tool keeps its
+  /// own size.
+  final Map<String, double> _densityByCategory = {};
+
+  static const double defaultDensity = 0.45;
+  static const double minBrushSize = 20;
+  static const double maxBrushSize = 80;
   static const double minSampleDistance = 1.5;
 
   final List<DrawingStroke> strokesList = [];
   final List<DrawingStroke> redoStack = [];
   final ValueNotifier<int> activeStrokeTicks = ValueNotifier<int>(0);
+  final ValueNotifier<bool> isDrawing = ValueNotifier<bool>(false);
 
   final paintColor = PaintColor.solid(id: 'red', color: Color(0xFFF44336));
 
   late BrushConfig brushConfig = BrushConfig(
-    size: 32,
+    size: _sizeFor(defaultDensity),
     type: BrushType.pencil,
     paintColor: paintColor,
   );
@@ -77,6 +88,19 @@ class DrawingViewModel extends ChangeNotifier {
   StrokeDabber? get activeDabber => activeDabberField;
   List<DrawingStroke> get strokes => UnmodifiableListView(strokesList);
   CategoryModel get category => stationaryTools.getCategory(selectedCategory);
+  CategoryModel get toolsCategoryModel {
+    return stationaryTools.getCategory(toolsCategory);
+  }
+
+  bool get isErasing => selectedCategory == CategoryTools.eraserName;
+  double get density => _densityByCategory[selectedCategory] ?? defaultDensity;
+
+  /// Dot colour in the size bubble: white paper for the eraser.
+  Color get sliderPreviewColor {
+    if (isErasing) return EraserTool.paper;
+    return brush.paintColor.color;
+  }
+
   String get categoryImage {
     return stationaryTools.getCategoryImage(selectedCategory);
   }
@@ -126,6 +150,7 @@ class DrawingViewModel extends ChangeNotifier {
 
   /// Loads the tool's image first, so its first stroke can paint it.
   Future<void> selectTool(StationaryModel tool) async {
+    if (isErasing) selectCategory(toolsCategory);
     await stationaryTools.preload(tool.texture);
     selectedTool = tool;
     brushConfig = brushConfig.copyWith(
@@ -138,20 +163,30 @@ class DrawingViewModel extends ChangeNotifier {
 
   void selectCategory(String name) {
     if (name == selectedCategory) return;
-    final previous = stationaryTools.getToolsByCategory(selectedCategory);
-    final next = stationaryTools.getToolsByCategory(name);
     selectedCategory = name;
     brushConfig = brushConfig.copyWith(type: tool.type);
-    if (!_sameToolIds(previous, next)) {
-      selectedTool = null;
-    }
+    setBrushSize(_sizeFor(density));
+    if (!isErasing) _showToolsOf(name);
     sound.categorySelected(activeCategory);
     notifyListeners();
   }
 
+  void _showToolsOf(String name) {
+    final previous = stationaryTools.getToolsByCategory(toolsCategory);
+    final next = stationaryTools.getToolsByCategory(name);
+    toolsCategory = name;
+    if (!_sameToolIds(previous, next)) {
+      selectedTool = null;
+    }
+  }
+
   void setDensity(double value) {
-    density = value;
-    setBrushSize(minBrushSize + value * (maxBrushSize - minBrushSize));
+    _densityByCategory[selectedCategory] = value;
+    setBrushSize(_sizeFor(value));
+  }
+
+  static double _sizeFor(double density) {
+    return minBrushSize + density * (maxBrushSize - minBrushSize);
   }
 
   void selectColor(PaintColor paintColor) {
@@ -196,6 +231,7 @@ class DrawingViewModel extends ChangeNotifier {
       ..updateTail();
     nextStrokeId++;
     activeStrokeTicks.value++;
+    isDrawing.value = true;
     sound.strokeBegan(activeCategory, point);
     return true;
   }
@@ -239,13 +275,13 @@ class DrawingViewModel extends ChangeNotifier {
     }
     activeDabberField?.updateTail(point);
     activeStrokeTicks.value++;
-    sound.strokeMoved(point);
   }
 
   DrawingStroke? endStroke() {
     final current = active;
     if (current == null) return null;
     active = null;
+    isDrawing.value = false;
     activeDabberField?.finish();
     strokesList.add(current);
     redoStack.clear();
@@ -261,6 +297,7 @@ class DrawingViewModel extends ChangeNotifier {
   void cancelStroke() {
     if (active == null) return;
     active = null;
+    isDrawing.value = false;
     activeDabberField = null;
     activeStrokeTicks.value++;
     sound.strokeCancelled();
@@ -375,6 +412,7 @@ class DrawingViewModel extends ChangeNotifier {
     layerManager?.dispose();
     stationaryTools.dispose();
     activeStrokeTicks.dispose();
+    isDrawing.dispose();
     super.dispose();
   }
 }

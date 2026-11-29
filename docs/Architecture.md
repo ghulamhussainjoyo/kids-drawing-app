@@ -23,7 +23,7 @@ The UI sends normalized input and commands to the engine. It must not implement 
 
 ## 3. Codebase map (live tree)
 
-**Last updated:** 2026-11-23
+**Last updated:** 2026-11-29
 
 Single source of truth for file locations. Stack: Flutter `CupertinoApp`, Provider MVVM, Floor SQLite catalog (v2), SharedPreferences settings via `LocalStorage` → `SettingsRepository`, audio via `AppSound` (`flutter_soloud` effects, music and voice clips, `flutter_tts` as the voice fallback). User flow: **Splash → Genre → Gallery → Drawing**; settings from Genre via parent gate → `SettingDialog`.
 
@@ -72,14 +72,18 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 - `app/drawing/widgets/tools/category.rail.dart` — Stationary category picker rail (pencil/marker/etc.).
 - `app/drawing/widgets/tools/drawing.tools.dart` — Right tools column: colors, sticks, category integration.
 - `app/drawing/widgets/tools/tool.grid.dart` — ToolGrid: 2-column grid for square items (color balls, letters); tiled categories use RoundedButton.
-- `app/drawing/widgets/tools/size.slider.display.dart` — Custom-painted brush size slider display.
+- `app/drawing/widgets/tools/size.slider.display.dart` — SizeSliderDisplay: vertical brush-size slider; drag handling plus the size bubble shown in an `OverlayPortal` beside the handle while dragging.
+- `app/drawing/widgets/tools/size.slider.painter.dart` — SizeSliderPainter: lavender track, purple taper, handle bar.
+- `app/drawing/widgets/tools/size.bubble.painter.dart` — SizeBubblePainter: speech bubble with a dot showing the live brush size in the brush colour.
 
 #### `lib/app/gallery/`
 
-- `app/gallery/screen/gallery.screen.dart` — Section gallery grid; select artwork → DrawingViewModel.selectArtwork.
+- `app/gallery/metrics/gallery.scroller.metrics.dart` — GalleryScrollerMetrics: section widths, landing offsets, grid padding and top-bar height for the gallery scroller; widths measured once per build.
+- `app/gallery/screen/gallery.screen.dart` — Column of [back-button row, horizontal artwork scroller]; select artwork → DrawingViewModel.selectArtwork. Backdrop colour and back-button icon both follow one `GallerySectionSpot` read per build.
+- `app/gallery/widgets/gallery.back.button.dart` — GalleryBackButton: leaves the gallery; the button is the genre's own icon (`assets/gallery/back/<slug>.png`, falling back to the genre picture) with the arrow on it, cross-fading into the next genre's. Arrow flips for RTL.
 - `app/gallery/widgets/gallery.box.item.dart` — Single artwork tile in gallery grid.
 - `app/gallery/widgets/gallery.grid.dart` — Grid of GalleryBoxItem for current section.
-- `app/gallery/widgets/gallery.section.background.dart` — Section hero/background imagery helpers.
+- `app/gallery/widgets/gallery.section.background.dart` — GallerySectionBackground: reads the scroller into a `GallerySectionSpot` (`spotAt`) and lerps the backdrop colour from it (`colorFor`); owns the per-genre `sectionColors`.
 
 #### `lib/app/genre/`
 
@@ -128,7 +132,7 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 
 #### `lib/app/splash/`
 
-- `app/splash/splash.screen.dart` — 3s splash → replace with GenreScreen.
+- `app/splash/splash.screen.dart` — Branded splash: puppy mascot, progress bar, listens to SplashViewModel; navigates to GenreScreen when ready.
 
 #### `lib/core/audio/`
 
@@ -151,7 +155,7 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 - `core/engine/dab.buffer.dart` — Ring buffer of dab stamps for rendering.
 - `core/engine/dab.tip.dart` — Single dab stamp geometry; `rotationJitter` (spray turns freely).
 - `core/engine/layer.manager.dart` — Paints layers; bakes `_paintImage` + `_glitterMask` (where glitter is still visible); shimmer over committed + active glitter via `DrawingTool.paintShimmer`. Tools with `paintsOverOutlines` (stickers) are not baked; they draw above the outlines every frame. `fillsRegion` tools (bucket) mask their whole region.
-- `core/engine/region.engine.dart` — Region hit-test, clip paths, first-touch region pick; `background` region = page minus every region (blank paper), picked when no part is near.
+- `core/engine/region.engine.dart` — Region hit-test, lazy clip paths via `clipPathFor()`, first-touch region pick; `background` region = page minus every region (built lazily), picked when no part is near. Front-to-back iteration for hit-testing with raw paths.
 - `core/engine/stroke.dabber.dart` — Converts pointer samples to dab sequence; `isEmpty` when nothing to paint; `texture` and `lastPoint` for image tools.
 - `core/engine/stroke.renderer.dart` — Paints dab buffers and strokes to canvas.
 
@@ -168,6 +172,7 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 - `core/tools/crayon.drawing.tool.dart` — CrayonTool: waxy band, ragged edges, smooth inside.
 - `core/tools/glitter.drawing.tool.dart` — GlitterTool: opaque band + page-fixed sparkle flecks (srcATop); `paintShimmer` fades 3 glint sets.
 - `core/tools/glitter.textures.dart` — Procedural tip, sparkle tile and glint tiles, built once with `toImageSync`.
+- `core/tools/eraser.drawing.tool.dart` — EraserTool: crisp round tip (marker tip) that paints paper white, so erasing is an ordinary stroke (clips, undo, glitter mask cut all apply). Its `eraser` category is pinned below the category rail.
 - `core/tools/marker.drawing.tool.dart` — MarkerTool: crisp, even translucent stroke (opaque dabs in a 72% layer, thin edge fade), so a stroke never darkens itself.
 - `core/tools/pattern.drawing.tool.dart` — PatternTool: opaque band filled with a page-fixed pattern tile (srcIn).
 - `core/tools/marker.textures.dart` — Round solid tips; `softEdge` sets how much of the radius fades (crisp for marker, feathered for watercolor).
@@ -207,7 +212,7 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 - `data/local/artwork/artwork.catalog.seeder.dart` — Seeds Floor DB from JSON seeds per device; backfills a missing thumbnail or `voice` on existing rows.
 - `data/local/artwork/artwork.path.parser.dart` — Parses SVG/path strings into regions.
 - `data/local/artwork/artwork.thumbnail.baker.dart` — Renders artwork thumbnails for gallery.
-- `data/local/artwork/json.artwork.loader.dart` — Loads coloring JSON into ColoringArtwork.
+- `data/local/artwork/json.artwork.loader.dart` — Loads coloring JSON into ColoringArtwork; regions keep raw paths (clip paths are computed lazily by RegionEngine).
 - `data/local/artwork/strokes.json.codec.dart` — Serialize/deserialize strokes for persistence.
 - `data/local/device.id.store.dart` — Stable per-install device id.
 - `data/local/floor/app.database.dart` — Floor @Database definition; v2 added the artwork `voice` column.
@@ -233,6 +238,7 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 - `state/gallery/gallery.view-model.dart` — Gallery section selection and navigation helpers.
 - `state/genre/genre.view-model.dart` — Genre carousel state.
 - `state/setting/setting.view-model.dart` — Settings prefs UI state; loads via SettingsRepository.
+- `state/splash/splash.view-model.dart` — Splash loading pipeline: sync, seed, bake thumbnails, connectivity check; exposes progress/status for UI.
 
 #### `lib/types/`
 
@@ -240,8 +246,9 @@ Presentation routes and widgets: `lib/app/`. Domain types: `lib/types/`. No `lib
 - `types/brush.type.dart` — BrushType enum.
 - `types/category.model.dart` — CategoryModel for tool categories; `brushType` engine, `grid`/`tiled` layout, `voice` line, `drawSound` + `loopSound`.
 - `types/coloring.artwork.dart` — Loaded artwork: regions, paths, metadata.
-- `types/drawing.region.dart` — Closed paintable region model.
+- `types/drawing.region.dart` — Closed paintable region model; raw path for hit-testing, lazy `clipPath` for paint clipping (computed by RegionEngine on first access).
 - `types/drawing.stroke.dart` — Stroke points, color, regionId, brush.
+- `types/gallery/gallery.section.spot.dart` — GallerySectionSpot: which genre section the gallery scroller sits on, and its blend into the next.
 - `types/gellery/gallery.model.dart` — Gallery section model (note folder spelling).
 - `types/genre/genre.model.dart` — Genre carousel item model; `voice` line and `ambience` clip pool.
 - `types/paint.color.dart` — Paint colors as a list: one = solid, more = blend along the stroke (`colorAt`).

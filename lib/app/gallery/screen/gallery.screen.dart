@@ -1,11 +1,16 @@
 import 'package:flutter/cupertino.dart';
+import 'package:kids_drawing_flutter/app/gallery/metrics/gallery.scroller.metrics.dart';
+import 'package:kids_drawing_flutter/app/gallery/widgets/gallery.back.button.dart';
 import 'package:kids_drawing_flutter/app/gallery/widgets/gallery.grid.dart';
 import 'package:kids_drawing_flutter/app/gallery/widgets/gallery.section.background.dart';
-import 'package:kids_drawing_flutter/data/local/floor/artwork.entity.dart';
 import 'package:kids_drawing_flutter/state/gallery/gallery.view-model.dart';
 import 'package:kids_drawing_flutter/state/genre/genre.view-model.dart';
+import 'package:kids_drawing_flutter/types/gallery/gallery.section.spot.dart';
+import 'package:kids_drawing_flutter/types/genre/genre.model.dart';
 import 'package:provider/provider.dart';
 
+/// One long horizontal scroller of every genre's artworks, with a back
+/// button above it. Backdrop and back button both follow the scroll.
 class GalleryScreen extends StatefulWidget {
   /// Landing id: a catalog genre, or `coloring-arts` for scroller start.
   final String category;
@@ -18,16 +23,6 @@ class GalleryScreen extends StatefulWidget {
 
 class _GalleryScreenState extends State<GalleryScreen> {
   static const String coloringArtsId = 'coloring-arts';
-
-  static const Map<String, Color> sectionColors = {
-    'school': Color(0xFF7EC8E3),
-    'animals': Color(0xFF7CB88B),
-    'music': Color(0xFF8B7CB8),
-    'transport': Color(0xFFE8C87C),
-    'seasons': Color(0xFF81D4FA),
-    'princes': Color(0xFFFF4D94),
-    'fruit-garden': Color(0xFFFF8A3D),
-  };
 
   late final ScrollController controller;
   List<String> sectionIds = const [];
@@ -51,10 +46,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
     super.dispose();
   }
 
+  // ------------------------------------------------------------------ genres
+
+  List<GenreModel> get _genres {
+    return Provider.of<GenreViewModel>(context, listen: false).genres;
+  }
+
   List<String> _catalogSectionIds() {
-    final genres = Provider.of<GenreViewModel>(context, listen: false).genres;
     final ids = <String>[];
-    for (final genre in genres) {
+    for (final genre in _genres) {
       if (genre.id == coloringArtsId) {
         continue;
       }
@@ -63,16 +63,26 @@ class _GalleryScreenState extends State<GalleryScreen> {
     return ids;
   }
 
-  void _onScroll() {
-    setState(() {});
+  GenreModel? _genreById(String? id) {
+    if (id == null) {
+      return null;
+    }
+    for (final genre in _genres) {
+      if (genre.id == id) {
+        return genre;
+      }
+    }
+    return null;
+  }
+
+  // ----------------------------------------------------------------- loading
+
+  GalleryViewModel get _gallery {
+    return Provider.of<GalleryViewModel>(context, listen: false);
   }
 
   Future<void> _loadAndLand() async {
-    final galleryViewModel = Provider.of<GalleryViewModel>(
-      context,
-      listen: false,
-    );
-    await galleryViewModel.loadAll(sectionIds);
+    await _gallery.loadAll(sectionIds);
     if (!mounted) {
       return;
     }
@@ -91,80 +101,132 @@ class _GalleryScreenState extends State<GalleryScreen> {
     if (!controller.hasClients) {
       return;
     }
-    final offset = offsetForLanding(widget.category);
+    final offset = _metrics.offsetOf(widget.category);
     final maxOffset = controller.position.maxScrollExtent;
     controller.jumpTo(offset.clamp(0.0, maxOffset));
   }
 
-  double sectionWidth(String sectionId) {
-    final galleryViewModel = Provider.of<GalleryViewModel>(
+  // ---------------------------------------------------------------- geometry
+
+  GalleryScrollerMetrics get _metrics {
+    return GalleryScrollerMetrics.of(
       context,
-      listen: false,
+      sectionIds: sectionIds,
+      artworkCount: _artworkCount,
     );
-    final artworks = galleryViewModel.artworksForGenre(sectionId);
-    return widthForArtworks(artworks);
   }
 
-  double widthForArtworks(List<ArtworkEntity> artworks) {
-    final height = MediaQuery.sizeOf(context).height;
-    const padding = 48.0;
-    final cellSize = (height - padding) / 2;
-    final columns = (artworks.length / 2).ceil();
-    final safeColumns = columns < 1 ? 1 : columns;
-    return padding + safeColumns * cellSize;
+  int _artworkCount(String sectionId) {
+    return _gallery.artworksForGenre(sectionId).length;
   }
 
-  double offsetForLanding(String landingId) {
-    if (landingId == coloringArtsId) {
+  // ------------------------------------------------------------------ scroll
+
+  void _onScroll() {
+    setState(() {});
+  }
+
+  double get _scrollOffset {
+    if (!controller.hasClients) {
       return 0;
     }
-    var offset = 0.0;
-    for (final sectionId in sectionIds) {
-      if (sectionId == landingId) {
-        return offset;
-      }
-      offset = offset + sectionWidth(sectionId);
+    return controller.offset;
+  }
+
+  bool _isLoading(GalleryViewModel gallery) {
+    if (ready) {
+      return false;
+    }
+    return gallery.loading;
+  }
+
+  /// Hidden until the scroller has jumped to the landing genre, so the child
+  /// never sees it fly past the other genres.
+  double get _artworkOpacity {
+    if (ready) {
+      return 1;
     }
     return 0;
   }
 
-  Color backgroundColor() {
-    final scrollOffset = controller.hasClients ? controller.offset : 0.0;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final background = GallerySectionBackground(
-      sectionIds: sectionIds,
-      colors: sectionColors,
-      sectionWidth: sectionWidth,
+  void _goBack() {
+    Navigator.of(context).pop();
+  }
+
+  // ------------------------------------------------------------------- build
+
+  /// The button sits at the reading start: left in English, right in Arabic
+  /// or Urdu, which `Row` and `EdgeInsetsDirectional` flip with the language.
+  Widget _buildTopBar(GallerySectionSpot? spot) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: GalleryScrollerMetrics.gridPadding,
+        end: GalleryScrollerMetrics.gridPadding,
+        top: GalleryScrollerMetrics.topBarPadding,
+      ),
+      child: Row(
+        children: [
+          GalleryBackButton(
+            genre: _genreById(spot?.sectionId),
+            nextGenre: _genreById(spot?.nextSectionId),
+            blend: spot?.blend ?? 0,
+            onPressed: _goBack,
+          ),
+        ],
+      ),
     );
-    return background.colorAt(
-      scrollOffset: scrollOffset,
-      screenWidth: screenWidth,
+  }
+
+  Widget _buildArtworks(
+    GalleryViewModel gallery,
+    GalleryScrollerMetrics metrics,
+  ) {
+    if (_isLoading(gallery)) {
+      return const Center(child: CupertinoActivityIndicator());
+    }
+    return Opacity(
+      opacity: _artworkOpacity,
+      child: _buildSections(gallery, metrics),
+    );
+  }
+
+  Widget _buildSections(
+    GalleryViewModel gallery,
+    GalleryScrollerMetrics metrics,
+  ) {
+    return ListView(
+      controller: controller,
+      scrollDirection: Axis.horizontal,
+      children: [
+        for (final sectionId in sectionIds)
+          GalleryGrid(artworks: gallery.artworksForGenre(sectionId)),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final galleryViewModel = Provider.of<GalleryViewModel>(context);
+    final gallery = Provider.of<GalleryViewModel>(context);
+    final metrics = _metrics;
+    final background = GallerySectionBackground(
+      sectionIds: sectionIds,
+      sectionWidth: metrics.widthOf,
+    );
+    // Read once: the backdrop and the back button share it, so they change
+    // together as the artworks scroll from one genre into the next.
+    final spot = background.spotAt(
+      scrollOffset: _scrollOffset,
+      screenWidth: MediaQuery.sizeOf(context).width,
+    );
+
     return CupertinoPageScaffold(
-      backgroundColor: backgroundColor(),
-      child: galleryViewModel.loading && !ready
-          ? const Center(child: CupertinoActivityIndicator())
-          : Opacity(
-              opacity: ready ? 1 : 0,
-              child: ListView(
-                controller: controller,
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final sectionId in sectionIds)
-                    SizedBox(
-                      width: sectionWidth(sectionId),
-                      child: GalleryGrid(
-                        artworks: galleryViewModel.artworksForGenre(sectionId),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+      backgroundColor: background.colorFor(spot),
+      child: Column(
+        children: [
+          _buildTopBar(spot),
+          Expanded(child: _buildArtworks(gallery, metrics)),
+        ],
+      ),
     );
   }
 }

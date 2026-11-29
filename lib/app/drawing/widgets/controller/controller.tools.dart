@@ -6,6 +6,7 @@ import 'package:kids_drawing_flutter/app/drawing/widgets/tools/size.slider.displ
 
 class ControllerTools extends StatefulWidget {
   final double density;
+  final Color brushColor;
   final VoidCallback? onBack;
   final VoidCallback? onUndo;
   final VoidCallback? onRedo;
@@ -20,6 +21,7 @@ class ControllerTools extends StatefulWidget {
     this.onRedo,
     this.onEraser,
     required this.density,
+    required this.brushColor,
     required this.selectedCategoryImage,
     required this.onDensityChanged,
   });
@@ -35,6 +37,15 @@ class _ControllerToolsState extends State<ControllerTools> {
   void initState() {
     super.initState();
     density = widget.density;
+  }
+
+  /// Picks up the new tool's own size when the category changes.
+  @override
+  void didUpdateWidget(ControllerTools oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.density != widget.density) {
+      density = widget.density;
+    }
   }
 
   void onDensityDrag(double value) {
@@ -133,6 +144,7 @@ class _ControllerToolsState extends State<ControllerTools> {
                                 width: sliderWidth,
                                 height: sliderConstraints.maxHeight,
                                 value: density,
+                                brushColor: widget.brushColor,
                                 onChanged: onDensityDrag,
                               ),
                             );

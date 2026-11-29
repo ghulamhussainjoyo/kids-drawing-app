@@ -2,10 +2,11 @@ import 'dart:ui';
 
 /// A closed, independently paintable part of an artwork.
 ///
-/// [path] is in artwork coordinates and already excludes every region in
-/// front of it, so it can be used directly as a stroke clip.
+/// [path] is the raw region shape in artwork coordinates (for hit-testing,
+/// outlines, edge sampling). The [clipPath] is computed lazily by the engine
+/// — it subtracts every region in front so paint clips correctly.
 class DrawingRegion {
-  const DrawingRegion({
+  DrawingRegion({
     required this.id,
     required this.name,
     required this.path,
@@ -14,4 +15,16 @@ class DrawingRegion {
   final String id;
   final String name;
   final Path path;
+
+  Path? _clipPath;
+  bool _clipComputed = false;
+
+  bool get hasClipPath => _clipComputed;
+
+  Path get clipPath => _clipComputed ? _clipPath! : path;
+
+  void setClipPath(Path clip) {
+    _clipPath = clip;
+    _clipComputed = true;
+  }
 }

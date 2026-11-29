@@ -1,4 +1,5 @@
 import 'package:kids_drawing_flutter/core/i18n/language_code.dart';
+import 'package:kids_drawing_flutter/data/local/artwork/artwork.thumbnail.baker.dart';
 import 'package:kids_drawing_flutter/data/local/artwork/json.artwork.loader.dart';
 import 'package:kids_drawing_flutter/data/local/artwork/strokes.json.codec.dart';
 import 'package:kids_drawing_flutter/data/local/floor/artwork.dao.dart';
@@ -14,6 +15,7 @@ class CatalogRepositoryImpl implements CatalogRepository {
   final TranslationDao translationDao;
   final JsonArtworkLoader artworkLoader = JsonArtworkLoader();
   final StrokesJsonCodec strokesCodec = StrokesJsonCodec();
+  final ArtworkThumbnailBaker thumbnailBaker = ArtworkThumbnailBaker();
 
   CatalogRepositoryImpl({
     required this.artworkDao,
@@ -22,13 +24,21 @@ class CatalogRepositoryImpl implements CatalogRepository {
   });
 
   @override
-  Future<List<ArtworkEntity>> listByGenre(String genre) {
-    return artworkDao.listByGenre(deviceId, genre);
+  Future<List<ArtworkEntity>> listByGenre(String genre) async {
+    final rows = await artworkDao.listByGenre(deviceId, genre);
+    return Future.wait(rows.map(_withCurrentThumbPath));
   }
 
   @override
-  Future<ArtworkEntity?> getByKey(String artworkKey) {
-    return artworkDao.findByKey(deviceId, artworkKey);
+  Future<ArtworkEntity?> getByKey(String artworkKey) async {
+    final row = await artworkDao.findByKey(deviceId, artworkKey);
+    if (row == null) return null;
+    return _withCurrentThumbPath(row);
+  }
+
+  Future<ArtworkEntity> _withCurrentThumbPath(ArtworkEntity row) async {
+    final path = await thumbnailBaker.resolve(row.thumbnailPath);
+    return row.copyWith(thumbnailPath: path);
   }
 
   @override

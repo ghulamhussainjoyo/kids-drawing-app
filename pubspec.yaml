@@ -30,6 +30,7 @@ dependencies:
   connectivity_plus: ^6.1.4
   workmanager: ^0.5.2
   flutter_dotenv: ^5.2.1
+  vibration: ^3.2.1
 
 dev_dependencies:
   flutter_test:
@@ -51,6 +52,7 @@ flutter:
     - assets/ui/
     - assets/svgs/
     - assets/gallery/
+    - assets/gallery/back/
     - assets/brushes/
     - assets/stationary/marker/
     - assets/stationary/glitter/

@@ -116,3 +116,8 @@ At least 60 FPS on agreed baseline devices, 120 FPS where supported, aim under 2
 
 ## 10. AI/developer working rules
 Read the project docs before substantial changes. **Start with `Architecture.md` §3** for file locations and reuse. Inspect files before overwriting. Follow `docs/Architecture.md` and `.cursor/rules/` (including `doc-tree.mdc`). Update §3 when `lib/` structure changes in the same task. Provide complete code, not references to code never supplied. Avoid unnecessary dependencies. Work in runnable milestones. Do not claim performance targets are met without measurements. Keep both prototypes behaviorally aligned. Record decisions and unresolved questions here. Claude: see root [`CLAUDE.md`](../CLAUDE.md).
+
+
+## 10. back-button background - image:
+**Broccoli Owner:**
+“Maaf karna, beta. Humein kisi kaam karne wale ki zaroorat nahi.”

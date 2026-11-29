@@ -8,6 +8,7 @@ abstract final class AppLocalsDefaults {
     'connectivity.loading': 'Loading artworks…',
     'genre.try_free': 'Try free for 7 days',
     'genre.bottom_left_placeholder': 'Bottom left',
+    'drawing.erase_title': 'Erase your drawing?',
     'drawing.erase_no': 'NO',
     'drawing.erase_yes': 'YES',
     'drawing.brush_size': 'Brush size',

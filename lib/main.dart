@@ -1,6 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
-import 'package:flutter/services.dart';
 import 'package:kids_drawing_flutter/core/audio/app.sound.dart';
 import 'package:kids_drawing_flutter/core/audio/sound.route.observer.dart';
 import 'package:kids_drawing_flutter/core/di/app.dependencies.dart';
@@ -14,6 +14,7 @@ import 'package:kids_drawing_flutter/data/remote/sync.api.dart';
 import 'package:kids_drawing_flutter/state/gallery/gallery.view-model.dart';
 import 'package:kids_drawing_flutter/state/genre/genre.view-model.dart';
 import 'package:kids_drawing_flutter/state/setting/setting.view-model.dart';
+import 'package:kids_drawing_flutter/state/splash/splash.view-model.dart';
 import 'package:provider/provider.dart';
 
 import 'app/splash/splash.screen.dart';
@@ -56,6 +57,15 @@ Future<void> main() async {
           create: (_) => GenreViewModel(
             genreRepository: deps.genreRepository,
             sound: deps.sound,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => SplashViewModel(
+            syncService: deps.syncService,
+            seeder: deps.seeder,
+            settingViewModel: context.read<SettingViewModel>(),
+            genreViewModel: context.read<GenreViewModel>(),
+            deviceId: deps.deviceId,
           ),
         ),
         ChangeNotifierProvider(

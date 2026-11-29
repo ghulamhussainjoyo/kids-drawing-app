@@ -332,13 +332,15 @@ class LayerManager {
     strokeRenderer.paint(canvas, dabber, clip, toolFor(stroke.brush.type));
   }
 
-  /// The area a stroke may paint: its region, or the whole page when it was
-  /// drawn with clipping off. Null when its region no longer exists.
+  /// The area a stroke may paint: its region's clip path (with front regions
+  /// subtracted), or the whole page when drawn with clipping off.
   Path? _clipFor(DrawingStroke stroke) {
     if (stroke.regionId == DrawingStroke.freeRegionId) {
       return Path()..addRect(_pageRect);
     }
-    return regionEngine.regionById(stroke.regionId)?.path;
+    final region = regionEngine.regionById(stroke.regionId);
+    if (region == null) return null;
+    return regionEngine.clipPathFor(region);
   }
 
   /// Glitter strokes add to the mask; any other stroke cuts away what it

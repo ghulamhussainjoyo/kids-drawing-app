@@ -1,19 +1,29 @@
 import 'package:flutter/services.dart';
+import 'package:vibration/vibration.dart';
 
-/// The little buzz under a tap and under a moving stroke.
+/// The little buzz under a tap, and one steady buzz for as long as a stroke
+/// is being drawn.
 ///
-/// Stroke feedback is throttled: a tick per pointer sample would be a
-/// constant rattle, and on iOS it would also queue up behind itself.
+/// Flutter's HapticFeedback only fires single taps, which feel like jolts in
+/// a row, so the stroke buzz is one continuous vibration from finger down to
+/// finger up (Core Haptics on iOS, a one-shot VibrationEffect on Android).
 class TouchHaptics {
-  static const _strokeGap = Duration(milliseconds: 110);
-  static const _strokeDistance = 6.0;
+  /// shortcut: a stroke longer than this goes quiet (iOS caps one continuous
+  /// event at 30 s); loop it if kids ever draw that long without lifting.
+  static const _strokeBuzzMs = 30000;
+
+  /// Gentle but clearly felt, 0–255.
+  static const _strokeAmplitude = 90;
+
+  /// Low sharpness keeps the iOS buzz soft and rumbly rather than clicky.
+  static const _strokeSharpness = 0.2;
 
   bool _enabled = true;
-  DateTime? _lastStrokeTick;
-  Offset? _lastStrokePoint;
+  bool _buzzing = false;
 
   void setEnabled(bool value) {
     _enabled = value;
+    if (!value) strokeEnded();
   }
 
   /// A button went down.
@@ -33,44 +43,22 @@ class TouchHaptics {
   }
 
   void strokeBegan(Offset point) {
-    _lastStrokeTick = null;
-    _lastStrokePoint = point;
     if (!_enabled) {
       return;
     }
-    HapticFeedback.selectionClick();
-  }
-
-  void strokeMoved(Offset point) {
-    if (!_enabled) {
-      return;
-    }
-    if (!_movedFarEnough(point) || !_waitedLongEnough()) {
-      return;
-    }
-    _lastStrokePoint = point;
-    _lastStrokeTick = DateTime.now();
-    HapticFeedback.selectionClick();
+    _buzzing = true;
+    Vibration.vibrate(
+      duration: _strokeBuzzMs,
+      amplitude: _strokeAmplitude,
+      sharpness: _strokeSharpness,
+    );
   }
 
   void strokeEnded() {
-    _lastStrokeTick = null;
-    _lastStrokePoint = null;
-  }
-
-  bool _movedFarEnough(Offset point) {
-    final last = _lastStrokePoint;
-    if (last == null) {
-      return true;
+    if (!_buzzing) {
+      return;
     }
-    return (point - last).distance >= _strokeDistance;
-  }
-
-  bool _waitedLongEnough() {
-    final last = _lastStrokeTick;
-    if (last == null) {
-      return true;
-    }
-    return DateTime.now().difference(last) >= _strokeGap;
+    _buzzing = false;
+    Vibration.cancel();
   }
 }

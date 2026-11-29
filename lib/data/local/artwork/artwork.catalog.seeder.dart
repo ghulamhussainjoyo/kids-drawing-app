@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:kids_drawing_flutter/core/engine/layer.manager.dart';
 import 'package:kids_drawing_flutter/core/engine/region.engine.dart';
@@ -31,7 +33,8 @@ class ArtworkCatalogSeeder {
   Future<void> bakeMissingThumbnails(String deviceId) async {
     final all = await artworkDao.listForDevice(deviceId);
     for (final row in all) {
-      if (row.thumbnailPath != null && row.thumbnailPath!.isNotEmpty) continue;
+      final current = await thumbnailBaker.resolve(row.thumbnailPath);
+      if (_thumbFileExists(current)) continue;
       if (row.templateJson.isEmpty || row.templateJson == '{}') continue;
       try {
         final path = await _bakeOutlineThumb(
@@ -45,6 +48,11 @@ class ArtworkCatalogSeeder {
         // Template may have invalid path data — skip this artwork.
       }
     }
+  }
+
+  bool _thumbFileExists(String? path) {
+    if (path == null || path.isEmpty) return false;
+    return File(path).existsSync();
   }
 
   /// Seeds if Floor has no genres yet. Skips entirely when remote data exists.

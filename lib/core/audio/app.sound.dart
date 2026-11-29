@@ -174,8 +174,6 @@ class AppSound with WidgetsBindingObserver {
     }
   }
 
-  void strokeMoved(Offset point) => haptics.strokeMoved(point);
-
   void strokeEnded({required bool committed}) {
     haptics.strokeEnded();
     sfx.stopLoop();

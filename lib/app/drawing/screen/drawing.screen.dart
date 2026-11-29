@@ -123,64 +123,68 @@ class _DrawingScreen extends State<DrawingScreen> with WidgetsBindingObserver {
                 if (!isCanvasReady(viewModel)) {
                   return const Center(child: CupertinoActivityIndicator());
                 }
-                return Row(
-                  children: [
-                    Flexible(
-                      flex: controllerFlex,
-                      fit: FlexFit.tight,
-                      child: ControllerTools(
-                        density: viewModel.density,
-                        onDensityChanged: viewModel.setDensity,
-                        selectedCategoryImage: viewModel.categoryImage,
-                        onBack: () => flushAndPop(viewModel),
-                        onEraser: () => openEraseConfirm(viewModel),
-                        onUndo: viewModel.canUndo ? viewModel.undo : null,
-                        onRedo: viewModel.canRedo ? viewModel.redo : null,
-                      ),
-                    ),
-
-                    Flexible(
-                      flex: canvasFlex,
-                      fit: FlexFit.tight,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 16,
-                          horizontal: 16,
+                return ValueListenableBuilder<bool>(
+                  valueListenable: viewModel.isDrawing,
+                  builder: (context, drawing, _) => Row(
+                    children: [
+                      Flexible(
+                        flex: controllerFlex,
+                        fit: FlexFit.tight,
+                        child: IgnorePointer(
+                          ignoring: drawing,
+                          child: ControllerTools(
+                            density: viewModel.density,
+                            brushColor: viewModel.sliderPreviewColor,
+                            onDensityChanged: viewModel.setDensity,
+                            selectedCategoryImage: viewModel.categoryImage,
+                            onBack: () => flushAndPop(viewModel),
+                            onEraser: () => openEraseConfirm(viewModel),
+                            onUndo: viewModel.canUndo ? viewModel.undo : null,
+                            onRedo: viewModel.canRedo ? viewModel.redo : null,
+                          ),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  return WorkspaceCanvas(
-                                    viewModel: viewModel,
-                                    pageRect: getPageRect(constraints),
-                                  );
-                                },
+                      ),
+
+                      Flexible(
+                        flex: canvasFlex,
+                        fit: FlexFit.tight,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: 16,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    return WorkspaceCanvas(
+                                      viewModel: viewModel,
+                                      pageRect: getPageRect(constraints),
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                            SizedBox(width: 8),
+                              SizedBox(width: 8),
 
-                            DrawingCanvasActions(
-                              hasPaint: viewModel.strokes.isNotEmpty,
-                              clipToRegions: viewModel.clipToRegions,
-                              onComplete: () => openComplete(viewModel),
-                              onToggleClip: viewModel.toggleClipToRegions,
-                            ),
-                          ],
+                              DrawingCanvasActions(
+                                hasPaint: viewModel.strokes.isNotEmpty,
+                                clipToRegions: viewModel.clipToRegions,
+                                onComplete: () => openComplete(viewModel),
+                                onToggleClip: viewModel.toggleClipToRegions,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    DrawingTools(
-                      // Flexible nahi, fixed width
-                      metrics: metrics,
-                      // onToolSelect: viewModel.selectTool,
-                      // onCategoryTap: viewModel.selectCategory,
-                      // selectedCategory: viewModel.selectedCategory,
-                      // selectedToolId: viewModel.selectedTool?.id,
-                      // stationaryTools: viewModel.stationaryTools,
-                    ),
-                  ],
+                      IgnorePointer(
+                        ignoring: drawing,
+                        child: DrawingTools(
+                          metrics: metrics,
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),

@@ -22,13 +22,28 @@ class RegionEngine {
   final Map<String, DrawingRegion> _regionsById;
   final List<_EdgeSample> _edgeSamples;
 
-  /// The page with every region cut out.
-  final DrawingRegion background;
-
   static const double _sampleSpacing = 2;
   static const int _ringPoints = 12;
 
+  /// The page with every region cut out.
+  final DrawingRegion background;
+
   DrawingRegion? regionById(String id) => _regionsById[id];
+
+  /// Returns the clip path for [region] with all front regions subtracted.
+  /// Computed once per region, then cached.
+  Path clipPathFor(DrawingRegion region) {
+    if (region.hasClipPath) return region.clipPath;
+    final regions = artwork.regions;
+    final idx = regions.indexOf(region);
+    if (idx < 0) return region.path;
+    var clipped = region.path;
+    for (var j = idx + 1; j < regions.length; j++) {
+      clipped = Path.combine(PathOperation.difference, clipped, regions[j].path);
+    }
+    region.setClipPath(clipped);
+    return clipped;
+  }
 
   /// The region a stroke starting at [point] colors.
   ///
@@ -87,9 +102,11 @@ class RegionEngine {
     return nearest;
   }
 
+  /// Front-to-back: last region (frontmost) checked first with raw paths.
   DrawingRegion? _frontMostAt(Offset point) {
-    for (final region in artwork.regions) {
-      if (region.path.contains(point)) return region;
+    final regions = artwork.regions;
+    for (var i = regions.length - 1; i >= 0; i--) {
+      if (regions[i].path.contains(point)) return regions[i];
     }
     return null;
   }
@@ -108,8 +125,9 @@ class RegionEngine {
       for (final metric in region.path.computeMetrics()) {
         for (double d = 0; d <= metric.length; d += _sampleSpacing) {
           final tangent = metric.getTangentForOffset(d);
-          if (tangent != null)
+          if (tangent != null) {
             samples.add(_EdgeSample(tangent.position, region));
+          }
         }
       }
     }
